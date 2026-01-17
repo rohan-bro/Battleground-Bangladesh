@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FF Mobile - Custom HUD</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Arial'; touch-action: none; background: #000; }
+        #ui { position: absolute; top: 10px; left: 10px; color: white; pointer-events: none; z-index: 5; }
+        
+        /* Control Buttons */
+        .btn { 
+            position: absolute; width: 70px; height: 70px; 
+            background: rgba(255,255,255,0.3); border-radius: 50%; 
+            border: 2px solid white; color: white; 
+            display: flex; align-items: center; justify-content: center; 
+            font-weight: bold; user-select: none; z-index: 10;
+            touch-action: none;
+        }
+
+        /* Settings Button */
+        #settings-btn { position: absolute; top: 10px; right: 10px; padding: 10px; background: orange; border-radius: 5px; color: black; font-weight: bold; cursor: pointer; z-index: 20; }
+        #save-btn { position: absolute; top: 10px; right: 100px; padding: 10px; background: lime; border-radius: 5px; display: none; z-index: 20; }
+
+        /* Joystick */
+        #joystick-base { position: absolute; bottom: 40px; left: 40px; width: 100px; height: 100px; background: rgba(255,255,255,0.2); border-radius: 50%; z-index: 10; }
+        #joystick-stick { position: absolute; top: 25px; left: 25px; width: 50px; height: 50px; background: white; border-radius: 50%; }
+
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">Kills: 0</div>
+    <div id="settings-btn">CUSTOM HUD</div>
+    <div id="save-btn">SAVE LAYOUT</div>
+    <div id="crosshair"></div>
+
+    <div id="joystick-base" class="draggable">
+        <div id="joystick-stick"></div>
+    </div>
+    <div id="shoot-btn" class="btn draggable" style="bottom: 40px; right: 40px; background: rgba(255,0,0,0.5);">FIRE</div>
+    <div id="gloo-btn" class="btn draggable" style="bottom: 140px; right: 40px; background: rgba(0,180,255,0.5);">GLOO</div>
+    <div id="jump-btn" class="btn draggable" style="bottom: 40px; right: 140px; background: rgba(0,255,0,0.4);">JUMP</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- HUD CUSTOMIZATION LOGIC ---
+        let isEditMode = false;
+        const settingsBtn = document.getElementById('settings-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const draggables = document.querySelectorAll('.draggable');
+
+        settingsBtn.addEventListener('click', () => {
+            isEditMode = true;
+            settingsBtn.style.display = 'none';
+            saveBtn.style.display = 'block';
+            alert("Custom HUD Mode: Ekhon button gulo tene icchemoto bishao!");
+        });
+
+        saveBtn.addEventListener('click', () => {
+            isEditMode = false;
+            settingsBtn.style.display = 'block';
+            saveBtn.style.display = 'none';
+            alert("Layout Saved!");
+        });
+
+        // Dragging Logic
+        draggables.forEach(el => {
+            el.addEventListener('touchmove', (e) => {
+                if (!isEditMode) return;
+                let touch = e.touches[0];
+                el.style.left = (touch.clientX - 35) + 'px';
+                el.style.top = (touch.clientY - 35) + 'px';
+                el.style.bottom = 'auto';
+                el.style.right = 'auto';
+            });
+        });
+
+        // --- BASIC GAME ENGINE ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ color: 0x2e7d32 }));
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground, new THREE.AmbientLight(0xffffff, 0.8));
+
+        const player = new THREE.Group();
+        scene.add(player);
+        player.add(camera);
+        camera.position.set(0, 1.8, 0);
+
+        // Movement Logic (Only if not in Edit Mode)
+        let moveDir = { x: 0, z: 0 };
+        const stick = document.getElementById('joystick-stick');
+        const base = document.getElementById('joystick-base');
+
+        base.addEventListener('touchmove', (e) => {
+            if(isEditMode) return;
+            const touch = e.touches[0];
+            const rect = base.getBoundingClientRect();
+            let dx = touch.clientX - (rect.left + 50);
+            let dy = touch.clientY - (rect.top + 50);
+            const dist = Math.min(Math.sqrt(dx*dx + dy*dy), 40);
+            const angle = Math.atan2(dy, dx);
+            stick.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
+            moveDir.x = Math.cos(angle) * 0.1;
+            moveDir.z = Math.sin(angle) * 0.1;
+        });
+
+        base.addEventListener('touchend', () => {
+            stick.style.transform = `translate(0px, 0px)`;
+            moveDir = { x: 0, z: 0 };
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if(!isEditMode) {
+                player.translateX(moveDir.x);
+                player.translateZ(moveDir.z);
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>
